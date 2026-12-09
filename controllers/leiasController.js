@@ -77,7 +77,7 @@ module.exports.createLeia = async function createLeia(req, res) {
 module.exports.sendLeiaMessage = async function sendLeiaMessage(req, res) {
   try {
     const sessionId = req.params.sessionId;
-    const { message, tools, toolResults, opening, context } = req.body;
+    const { message, tools, toolResults, opening, context, traceConversation } = req.body;
 
     const hasToolResults = Array.isArray(toolResults) && toolResults.length > 0;
     if (!sessionId || (!message && !hasToolResults)) {
@@ -109,6 +109,7 @@ module.exports.sendLeiaMessage = async function sendLeiaMessage(req, res) {
       toolResults,
       opening: opening === true,
       context,
+      traceConversation: traceConversation === true,
     });
 
     res.status(200).send(response);

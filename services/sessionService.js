@@ -222,6 +222,7 @@ class SessionService {
         {
           sessionId,
           hideChildInput: internal,
+          traceConversation: !internal && options.traceConversation === true,
           input: {
             type: options.opening ? 'opening' : options.toolResults?.length ? 'tool-continuation' : 'message',
             text: message,

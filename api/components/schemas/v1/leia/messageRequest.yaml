@@ -6,6 +6,9 @@ properties:
   opening:
     type: boolean
     description: Mark an internal startup request so supported providers keep startup instructions out of participant history. Cannot be combined with toolResults.
+  traceConversation:
+    type: boolean
+    description: Allow full-text tracing for this participant turn when enabled in Runner. Set by Workbench using the session's data usage decision.
   context:
     type: string
     maxLength: 4000
