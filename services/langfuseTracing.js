@@ -61,7 +61,7 @@ function getTelemetry() {
       tracer: provider.getTracer(SERVICE_NAME),
       environment,
       sessionKey,
-      captureText: process.env.LANGFUSE_TRACE_CONTENT === 'redacted',
+      contentMode: process.env.LANGFUSE_TRACE_CONTENT,
     };
   } catch {
     console.warn('Langfuse tracing could not be initialized');
@@ -74,7 +74,9 @@ function modelName(value) {
   return typeof value === 'string' && /^[\w./:-]{1,128}$/.test(value) ? value : undefined;
 }
 
-async function withTrace(name, operation, { generation, input, sessionId, hideChildInput = false, suppressTracing = false } = {}) {
+async function withTrace(name, operation, {
+  generation, input, sessionId, hideChildInput = false, suppressTracing = false, traceConversation = false,
+} = {}) {
   const instance = getTelemetry();
   if (!instance) return operation();
 
@@ -83,7 +85,12 @@ async function withTrace(name, operation, { generation, input, sessionId, hideCh
   if (suppressTracing) {
     return context.with(activeContext.setValue(SUPPRESS_TRACING, true), operation);
   }
-  const captureInputText = instance.captureText && !activeContext.getValue(PRIVATE_INPUT);
+  const privateInput = activeContext.getValue(PRIVATE_INPUT);
+  const redactText = instance.contentMode === 'redacted';
+  const fullConversation = instance.contentMode === 'full' && name === 'runner.chat' &&
+    traceConversation && !generation && !privateInput;
+  const captureInputText = fullConversation && input?.type === 'message' ? 'full' : redactText && !privateInput;
+  const captureOutputText = fullConversation ? 'full' : redactText;
   if (hideChildInput) activeContext = activeContext.setValue(PRIVATE_INPUT, true);
   let traceSession = activeContext.getValue(TRACE_SESSION);
   if (!traceSession && typeof sessionId === 'string' && sessionId) {
@@ -105,7 +112,7 @@ async function withTrace(name, operation, { generation, input, sessionId, hideCh
   return instance.tracer.startActiveSpan(name, { attributes }, activeContext, async (span) => {
     try {
       const response = await operation();
-      span.setAttribute('langfuse.observation.output', JSON.stringify(describeOutput(response, instance.captureText)));
+      span.setAttribute('langfuse.observation.output', JSON.stringify(describeOutput(response, captureOutputText)));
       if (generation) {
         const model = modelName(response?.model);
         if (model) span.setAttribute('langfuse.observation.model.name', model);
