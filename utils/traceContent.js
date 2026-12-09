@@ -15,6 +15,7 @@ function redactText(text) {
 
 function textSummary(text, captureText) {
   if (typeof text !== 'string' || !text.length) return {};
+  if (captureText === 'full') return { textCharacters: text.length, text };
   const preview = captureText ? redactText(text) : undefined;
   return {
     textCharacters: text.length,
@@ -45,7 +46,7 @@ function describeInput(input, captureText) {
       roles: [...new Set(messages.map((message) => message?.role).filter((role) => SAFE_ROLES.has(role)))],
     } : {}),
     ...counts,
-    ...textSummary(text, captureText && input?.includeText !== false),
+    ...textSummary(text, input?.includeText === false ? false : captureText),
   };
 }
 
@@ -53,7 +54,9 @@ function describeOutput(response, captureText) {
   const outputs = Array.isArray(response?.output) ? response.output : [];
   const steps = Array.isArray(response?.steps) ? response.steps : [];
   const parts = response?.candidates?.[0]?.content?.parts;
-  const text = typeof response === 'string' ? response
+  const visibleText = typeof response === 'string' ? response
+    : typeof response?.message === 'string' ? response.message : undefined;
+  const text = captureText === 'full' ? visibleText : typeof response === 'string' ? response
     : response?.output_text
       ?? (typeof response?.message === 'string' ? response.message : response?.message?.content)
       ?? response?.choices?.[0]?.message?.content
